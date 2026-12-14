@@ -15,10 +15,12 @@ namespace Drawplate.Services.Conversion;
 
 public sealed class ConversionRunner
 {
+    /// <summary>Share of the input that must be encoded before an abnormal exit still counts as a finished file.</summary>
+    private const double CompleteFraction = 0.98;
+
     private readonly string _ffmpegPath;
     private readonly IProcessLauncher _launcher;
     private readonly MediaProbe _mediaProbe;
-    private readonly ProgressParser _progressParser = new();
 
     public ConversionRunner(string ffmpegPath, IProcessLauncher launcher, MediaProbe mediaProbe)
     {
@@ -99,13 +101,16 @@ public sealed class ConversionRunner
                 }
 
                 var duration = mediaInfo.Duration;
+                var parser = new ProgressParser();
+                var reachedEnd = false;
 
                 await foreach (var line in process.StdoutLines.ConfigureAwait(false))
                 {
-                    var sample = _progressParser.Feed(line);
+                    var sample = parser.Feed(line);
                     if (sample is { } s)
                     {
                         var fraction = ProgressParser.Fraction(s, duration);
+                        reachedEnd = s.Ended && fraction is >= CompleteFraction;
                         progress?.Invoke(source, fraction, s.Speed, s.Elapsed);
                     }
                 }
@@ -124,8 +129,16 @@ public sealed class ConversionRunner
                 {
                 }
 
-                if (exitCode == 0 && File.Exists(partial) && new FileInfo(partial).Length > 0)
+                // A hardware runtime can crash while FFmpeg shuts down after the file is finished (seen with QSV).
+                // Output that reached the end of the input is complete, so it is kept instead of being encoded again.
+                var finished = exitCode == 0 || reachedEnd;
+                if (finished && File.Exists(partial) && new FileInfo(partial).Length > 0)
                 {
+                    if (exitCode != 0)
+                    {
+                        log?.Invoke("ffmpeg exited with code " + exitCode.ToString(CultureInfo.InvariantCulture) + " after finishing the file; output kept");
+                    }
+
                     try
                     {
                         File.Move(partial, target, overwrite: false);

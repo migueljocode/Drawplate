@@ -405,6 +405,7 @@ internal static class AppHost
         VaapiTarget? vaapi = null;
         string? note = null;
         RichDashboard.SummaryInfo? summary = null;
+        ImmutableArray<string> feed = [];
         int exitCode;
 
         using (var screen = ScreenGuard.TryEnter(stdout, theme, enableMouse: true))
@@ -522,7 +523,7 @@ internal static class AppHost
 
             note = HardwareNoteFor(results, chain);
             vaapi = results.FirstOrDefault(r => r.Kind == EncoderKind.Vaapi && r.Passed)?.Vaapi;
-            (exitCode, summary) = RichDashboard.RunConversionLoop(
+            (exitCode, summary, feed) = RichDashboard.RunConversionLoop(
                 stdout,
                 theme,
                 clock,
@@ -530,7 +531,7 @@ internal static class AppHost
                 ct);
         }
 
-        // Print final Aurora summary card onto normal stdout so results & output folder persist in shell history.
+        // Print the per-file results and the final Aurora summary card onto normal stdout so they persist in shell history.
         if (summary is { } s)
         {
             var rich = new RichRenderer(stdout, theme);
@@ -538,6 +539,8 @@ internal static class AppHost
             {
                 rich.Note(note);
             }
+
+            rich.WriteLines(feed);
 
             rich.Summary(s.Converted, s.Failed, s.Skipped, s.InputBytes, s.OutputBytes, s.EncoderCounts, s.Elapsed, s.OutputFolder);
         }

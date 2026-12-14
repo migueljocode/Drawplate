@@ -25,6 +25,17 @@ public class RunnerTests
 
     private const string CpuSucceeds = "{\"if\":\"-progress\",\"createFile\":\"@last\",\"content\":\"data\",\"exit\":0}\n";
 
+    /// <summary>FFmpeg prints its last progress block and the process then dies during shutdown (exit 134), as QSV does on some machines.</summary>
+    private static string CrashAfter(long outTimeMicroseconds) =>
+        "{\"if\":\"-progress\",\"stdout\":\"out_time_us=" + outTimeMicroseconds.ToString(CultureInfo.InvariantCulture) + "\"}\n"
+        + "{\"if\":\"-progress\",\"stdout\":\"progress=end\"}\n"
+        + "{\"if\":\"-progress\",\"createFile\":\"@last\",\"content\":\"data\",\"exit\":134}\n";
+
+    private static string HardwareCrashAfter(string encoder, long outTimeMicroseconds) =>
+        "{\"if\":\"" + encoder + "\",\"stdout\":\"out_time_us=" + outTimeMicroseconds.ToString(CultureInfo.InvariantCulture) + "\"}\n"
+        + "{\"if\":\"" + encoder + "\",\"stdout\":\"progress=end\"}\n"
+        + "{\"if\":\"" + encoder + "\",\"createFile\":\"@last\",\"content\":\"data\",\"exit\":134}\n";
+
     private static readonly VaapiTarget Node = new("/dev/dri/renderD128", false);
 
     [Fact]
@@ -73,6 +84,45 @@ public class RunnerTests
 
         Assert.Equal(FileResultStatus.Failed, result.Status);
         Assert.Equal("encoder failed: something odd happened", result.Reason);
+    }
+
+    [Fact]
+    public async Task Runner_CrashAfterFinalProgress_KeepsOutput()
+    {
+        using var rig = new Rig(Banner + CrashAfter(12_500_000));
+
+        var result = await rig.RunAsync([EncoderKind.Cpu], null, rig.FakeFfmpeg).ConfigureAwait(true);
+
+        Assert.Equal(FileResultStatus.Converted, result.Status);
+        Assert.True(File.Exists(result.Target));
+        Assert.Empty(Directory.GetFiles(rig.Output, "*.partial.mp4"));
+    }
+
+    [Theory]
+    [InlineData(EncoderKind.Qsv, "h264_qsv")]
+    [InlineData(EncoderKind.Vaapi, "h264_vaapi")]
+    public async Task Runner_HardwareCrashAfterFinalProgress_DoesNotRetryWithCpu(EncoderKind encoder, string ffmpegEncoder)
+    {
+        using var rig = new Rig(Banner + HardwareCrashAfter(ffmpegEncoder, 12_500_000) + CpuSucceeds);
+
+        var result = await rig.RunAsync([encoder, EncoderKind.Cpu], encoder == EncoderKind.Vaapi ? Node : null, rig.FakeFfmpeg).ConfigureAwait(true);
+
+        Assert.Equal(FileResultStatus.Converted, result.Status);
+        Assert.Equal(EncoderSets.Id(encoder), result.Encoder);
+        Assert.True(File.Exists(result.Target));
+        Assert.Empty(Directory.GetFiles(rig.Output, "*.partial.mp4"));
+        Assert.Single(rig.Logged.Where(line => line.StartsWith("ffmpeg -", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Runner_CrashBeforeInputEnd_Fails()
+    {
+        using var rig = new Rig(Banner + CrashAfter(3_000_000));
+
+        var result = await rig.RunAsync([EncoderKind.Cpu], null, rig.FakeFfmpeg).ConfigureAwait(true);
+
+        Assert.Equal(FileResultStatus.Failed, result.Status);
+        Assert.Empty(Directory.GetFiles(rig.Output));
     }
 
     private sealed class Rig : IDisposable

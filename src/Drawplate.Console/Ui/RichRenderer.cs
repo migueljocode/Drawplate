@@ -131,6 +131,17 @@ internal sealed class RichRenderer : IRenderer
         _out.Flush();
     }
 
+    /// <summary>Writes already formatted lines, such as the per-file results of the full-screen dashboard, to the scrollback.</summary>
+    public void WriteLines(ImmutableArray<string> lines)
+    {
+        foreach (var line in lines)
+        {
+            _out.WriteLine(AnsiText.ClipVisible(line, Math.Max(40, _theme.Width - 2)));
+        }
+
+        _out.Flush();
+    }
+
     public void Note(string text)
     {
         var shown = Sanitizer.ForDisplay(text);

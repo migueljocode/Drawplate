@@ -58,7 +58,7 @@ internal static class RichDashboard
         return task.GetAwaiter().GetResult();
     }
 
-    public static (int ExitCode, SummaryInfo? Summary) RunConversionLoop(
+    public static (int ExitCode, SummaryInfo? Summary, ImmutableArray<string> Feed) RunConversionLoop(
         TextWriter stdout,
         Theme theme,
         Stopwatch clock,
@@ -163,7 +163,7 @@ internal static class RichDashboard
         }
 
         var code = worker.GetAwaiter().GetResult();
-        return (code, renderer.CompletedSummary);
+        return (code, renderer.CompletedSummary, renderer.Snapshot().Feed.ToImmutableArray());
     }
 
     private static List<string> BuildDashboardBody(
