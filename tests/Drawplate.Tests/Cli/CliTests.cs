@@ -161,6 +161,7 @@ public sealed class CliTests
                 [
                     "{\"if\":\"-version\",\"stdout\":\"ffmpeg version 6.1.1\\n\"}",
                     "{\"if\":\"-encoders\",\"stdout\":\" V..... libx264\\n V..... h264_vaapi\\n\"}",
+                    "{\"if\":\"h264_vaapi\",\"stderr\":\"hardware probe failed\",\"exit\":1}",
                     "{\"if\":\"-f lavfi\",\"exit\":0}"
                 ]).ConfigureAwait(true);
             Assert.Equal(0, result.ExitCode);

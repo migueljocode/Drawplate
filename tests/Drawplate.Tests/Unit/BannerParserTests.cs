@@ -35,6 +35,14 @@ public class BannerParserTests
     }
 
     [Fact]
+    public void ParseVersion_LowercaseSnapshotBuild()
+    {
+        var v = FfmpegBannerParser.ParseVersion("ffmpeg version n9.1 Copyright (c) 2000-2026 the FFmpeg developers");
+        Assert.False(v.IsMaster);
+        Assert.Equal(new Version(9, 1), v.Version);
+    }
+
+    [Fact]
     public void ParseEncoders_ExtractsNames()
     {
         var output = "ffmpeg version 6.1.1\n  V..... libx264\n  V..... h264_nvenc\n   A..... aac\n";

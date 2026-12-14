@@ -31,8 +31,9 @@ public static class FfmpegBannerParser
         }
         else
         {
+            // Arch/CachyOS package snapshots use lowercase n (for example n9.1), unlike git-master N- builds.
+            var clean = raw.StartsWith('n') ? raw[1..] : raw;
             // Strip build suffixes like -3ubuntu5, -39-g7adfbe40dc-20261031, -full_build-www.gyan.dev
-            var clean = raw;
             var dash = clean.IndexOf('-');
             if (dash >= 0)
             {

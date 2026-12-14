@@ -134,10 +134,19 @@ public class InfoServiceTests
         }
     }
 
-    [Fact(Skip = "Takes the full 10 s command timeout; the launcher timeout itself is covered by LauncherTests")]
+    [Fact]
     public async Task Timeout_IsNotRunnable()
     {
         var result = await InfoForAsync("{\"if\":\"-version\",\"hang\":true}\n").ConfigureAwait(true);
         Assert.Equal("timed out", result.NotRunnable!.Reason);
+    }
+
+    [Fact]
+    public async Task InfoService_LowercaseSnapshotBuild_NotUnreadable()
+    {
+        var result = await InfoForAsync("{\"if\":\"-version\",\"stdout\":\"ffmpeg version n9.1 Copyright (c) 2000-2026\\n\"}\n{\"if\":\"-encoders\",\"stdout\":\" V..... libx264\\n\"}\n{\"exit\":0}\n").ConfigureAwait(true);
+        Assert.Null(result.NotRunnable);
+        Assert.NotNull(result.Info);
+        Assert.Equal(new Version(9, 1), result.Info!.Version.Version);
     }
 }
