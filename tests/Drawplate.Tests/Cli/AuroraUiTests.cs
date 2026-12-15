@@ -123,6 +123,20 @@ public sealed class AuroraUiTests
     }
 
     [Fact]
+    public void RichRenderer_Summary_LargerOutput_ShowsUnclampedRatio()
+    {
+        using var sw = new StringWriter();
+        var theme = new Theme(Colors: true, Utf8Glyphs: true, Width: 90, IsInteractive: false, IsTerminal: true, CanRedraw: true);
+        var renderer = new RichRenderer(sw, theme);
+
+        renderer.Summary(1, 0, 0, 1000, 1260, "[VAAPI] x1", TimeSpan.FromSeconds(2), "/out");
+
+        var plain = AnsiText.Strip(sw.ToString());
+        Assert.Contains("26% larger", plain, StringComparison.Ordinal);
+        Assert.Contains("126% of original", plain, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RichStatusView_Doctor_FormatsAllStatusesWithinWidth()
     {
         using var sw = new StringWriter();

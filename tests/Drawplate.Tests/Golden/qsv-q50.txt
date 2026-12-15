@@ -5,6 +5,10 @@ error
 -nostats
 -progress
 pipe:1
+-init_hw_device
+qsv=hw:hw_any
+-filter_hw_device
+hw
 -i
 SRC
 -map
@@ -14,13 +18,13 @@ SRC
 -sn
 -dn
 -vf
-scale=trunc(iw/2)*2:trunc(ih/2)*2
+scale=trunc(iw/2)*2:trunc(ih/2)*2,format=nv12,hwupload=extra_hw_frames=64
 -c:v
 h264_qsv
 -global_quality
 26
--pix_fmt
-nv12
+-look_ahead
+0
 -c:a
 aac
 -b:a

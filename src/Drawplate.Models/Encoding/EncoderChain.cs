@@ -21,11 +21,7 @@ public static class EncoderChain
     {
         if (requested is null || requested == "auto")
         {
-            var chain = workingEncoders;
-            if (chain.Contains(EncoderKind.Cpu))
-            {
-                chain = chain.Remove(EncoderKind.Cpu).Add(EncoderKind.Cpu);
-            }
+            var chain = EncoderSets.For(os).Where(workingEncoders.Contains).ToImmutableArray();
             return new EncoderChainResult { Chain = chain, Error = null };
         }
 

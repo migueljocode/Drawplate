@@ -9,15 +9,36 @@ using Xunit;
 
 namespace Drawplate.Tests.Unit;
 
+[Trait("Tier", "T0")]
 public class EncoderChainTests
 {
     [Fact]
     public void Auto_Linux_AllWorking()
     {
-        var working = ImmutableArray.Create(EncoderKind.Nvenc, EncoderKind.Qsv, EncoderKind.Cpu);
+        var working = ImmutableArray.Create(EncoderKind.Nvenc, EncoderKind.Qsv, EncoderKind.Vaapi, EncoderKind.Cpu);
         var result = EncoderChain.Build("auto", OperatingSystemKind.Linux, working);
         Assert.Null(result.Error);
+        Assert.Equal([EncoderKind.Nvenc, EncoderKind.Qsv, EncoderKind.Vaapi, EncoderKind.Cpu], result.Chain.ToArray());
+    }
+
+    [Fact]
+    public void Auto_NvencWorks_NvencIsPreferredToQsv()
+    {
+        var working = ImmutableArray.Create(EncoderKind.Qsv, EncoderKind.Cpu, EncoderKind.Nvenc);
+        var result = EncoderChain.Build("auto", OperatingSystemKind.Linux, working);
+
+        Assert.Null(result.Error);
         Assert.Equal([EncoderKind.Nvenc, EncoderKind.Qsv, EncoderKind.Cpu], result.Chain.ToArray());
+    }
+
+    [Fact]
+    public void Auto_QsvWorks_QsvIsPreferredToVaapi()
+    {
+        var working = ImmutableArray.Create(EncoderKind.Vaapi, EncoderKind.Cpu, EncoderKind.Qsv);
+        var result = EncoderChain.Build("auto", OperatingSystemKind.Linux, working);
+
+        Assert.Null(result.Error);
+        Assert.Equal([EncoderKind.Qsv, EncoderKind.Vaapi, EncoderKind.Cpu], result.Chain.ToArray());
     }
 
     [Fact]

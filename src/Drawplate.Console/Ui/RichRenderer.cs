@@ -81,7 +81,7 @@ internal sealed class RichRenderer : IRenderer
         // LiveProgress handles redrawing while encoding.
     }
 
-    public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed)
+    public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining)
     {
         // LiveProgress handles redrawing while encoding.
     }
@@ -175,7 +175,8 @@ internal sealed class RichRenderer : IRenderer
         if (converted > 0 && inputBytes > 0)
         {
             var diff = inputBytes - outputBytes;
-            var pct = Math.Clamp((double)outputBytes / inputBytes, 0.0, 1.0);
+            var ratio = (double)outputBytes / inputBytes;
+            var barFraction = Math.Clamp(ratio, 0.0, 1.0);
             var deltaPct = (int)Math.Round(Math.Abs(diff) * 100.0 / inputBytes, MidpointRounding.AwayFromZero);
             var arrowLabel = diff >= 0
                 ? $"{Palette.Emerald.Fg()}{_glyphs.Down} {Number(deltaPct)}% smaller{Rgb.Reset}"
@@ -185,8 +186,8 @@ internal sealed class RichRenderer : IRenderer
                 $"{Palette.TextSecondary.Fg()}{HumanFormat.Bytes(inputBytes)} {_glyphs.Arrow} {Palette.TextPrimary.Fg()}{HumanFormat.Bytes(outputBytes)}{Rgb.Reset}  {arrowLabel}"));
 
             var ramp = diff >= 0 ? Palette.SuccessRamp : Palette.WarnRamp;
-            var bar = Gradient.BarAt(Math.Min(SummaryBarWidth, Math.Max(12, _theme.Width - 36)), pct, ramp, timeSeconds: -1.0, utf8: _theme.Utf8Glyphs);
-            var ratioPct = (int)Math.Round(pct * 100.0, MidpointRounding.AwayFromZero);
+            var bar = Gradient.BarAt(Math.Min(SummaryBarWidth, Math.Max(12, _theme.Width - 36)), barFraction, ramp, timeSeconds: -1.0, utf8: _theme.Utf8Glyphs);
+            var ratioPct = (int)Math.Round(ratio * 100.0, MidpointRounding.AwayFromZero);
             rows.Add(PanelBuilder.KeyValue(string.Empty, $"{bar} {Palette.TextSecondary.Fg()}{Number(ratioPct)}% of original{Rgb.Reset}"));
 
             var savedLabel = diff >= 0 ? "Saved" : "Added";

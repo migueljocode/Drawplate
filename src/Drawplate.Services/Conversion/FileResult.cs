@@ -21,4 +21,4 @@ public sealed record FileResult
     public required TimeSpan Elapsed { get; init; }
 }
 
-public delegate void FileProgressHandler(string source, double? fraction, double? speed, TimeSpan elapsed);
+public delegate void FileProgressHandler(string source, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining);

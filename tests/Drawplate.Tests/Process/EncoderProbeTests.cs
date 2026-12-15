@@ -85,6 +85,21 @@ public class EncoderProbeTests
     }
 
     [Fact]
+    public async Task Probe_Vaapi_UsesSystemDefaultDriver()
+    {
+        using var rig = new Rig("{\"exit\":0}");
+        var logged = new List<string>();
+
+        var results = await ProbeAsync(rig.Info("libx264", "h264_vaapi"), [EncoderKind.Vaapi], log: logged.Add, listDirectory: _ => OneNode).ConfigureAwait(true);
+
+        Assert.True(results[0].Passed);
+        Assert.Equal(new VaapiTarget("/dev/dri/renderD128", false), results[0].Vaapi);
+        Assert.DoesNotContain(logged, line => line.Contains("i965", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(logged, line => line.Contains("iHD", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1, rig.StartedProcesses);
+    }
+
+    [Fact]
     public async Task Probe_OnlyRequestedKinds_LogsOneProbe()
     {
         using var rig = new Rig("{\"exit\":0}");

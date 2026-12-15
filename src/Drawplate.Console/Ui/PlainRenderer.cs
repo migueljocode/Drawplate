@@ -43,7 +43,7 @@ internal sealed class PlainRenderer : IRenderer
         // No live lines in plain mode.
     }
 
-    public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed)
+    public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining)
     {
         // No live lines in plain mode.
     }

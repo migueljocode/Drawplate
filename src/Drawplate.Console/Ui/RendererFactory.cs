@@ -32,12 +32,15 @@ internal static class RendererFactory
         public void FileStarted(int index, int total, string name)
         {
             _activeName = name;
-            progress.Draw(index, total, name, null, null, TimeSpan.Zero);
+            progress.Draw(index, total, name, null, null, TimeSpan.Zero, null);
             inner.FileStarted(index, total, name);
         }
 
-        public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed) =>
-            progress.Draw(index, total, _activeName ?? name, fraction, speed, elapsed);
+        public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining)
+        {
+            progress.Draw(index, total, _activeName ?? name, fraction, speed, elapsed, remaining);
+            inner.FileProgress(index, total, name, fraction, speed, elapsed, remaining);
+        }
 
         public void FileFinished(int index, int total, string name, bool success, string? encoder, TimeSpan elapsed, long inputSize, long outputSize, string? reason)
         {

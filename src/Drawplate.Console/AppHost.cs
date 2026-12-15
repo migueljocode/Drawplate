@@ -762,8 +762,8 @@ internal static class AppHost
             }
 
             renderer.FileStarted(number, listed.Length, $"{name}  {EncoderSets.Badge(chain[0])}");
-            FileProgressHandler progress = (string _, double? fraction, double? speed, TimeSpan elapsed) =>
-                renderer.FileProgress(number, listed.Length, name, fraction, speed, elapsed);
+            FileProgressHandler progress = (string _, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining) =>
+                renderer.FileProgress(number, listed.Length, name, fraction, speed, elapsed, remaining);
             var result = runner.RunAsync(file.Source, work.OutputFolder, chain, convert.Quality, convert.MaxSize, convert.NoTimestamps, vaapi, log, progress, ct)
                 .GetAwaiter().GetResult();
 

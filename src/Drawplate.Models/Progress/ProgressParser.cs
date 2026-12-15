@@ -86,4 +86,28 @@ public sealed class ProgressParser
         if (fraction > 1) return 1;
         return fraction;
     }
+
+    public static TimeSpan? EstimateRemaining(ProgressSample sample, TimeSpan? duration, TimeSpan wallElapsed)
+    {
+        if (duration is not { } totalDuration || totalDuration <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var fraction = Fraction(sample, totalDuration);
+        if (fraction is null or <= 0 or >= 1)
+        {
+            return null;
+        }
+
+        var remainingSeconds = sample.Speed is { } speed && double.IsFinite(speed) && speed > 0
+            ? Math.Max(0, totalDuration.TotalSeconds - sample.Elapsed.TotalSeconds) / speed
+            : Math.Max(0, wallElapsed.TotalSeconds) * (1 - fraction.Value) / fraction.Value;
+        if (!double.IsFinite(remainingSeconds))
+        {
+            return null;
+        }
+
+        return TimeSpan.FromSeconds(Math.Clamp(Math.Ceiling(remainingSeconds), 1, int.MaxValue));
+    }
 }

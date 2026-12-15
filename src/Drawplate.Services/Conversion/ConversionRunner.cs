@@ -90,10 +90,14 @@ public sealed class ConversionRunner
                 log?.Invoke("ffmpeg " + string.Join(' ', args));
 
                 // No timeout: a long video may legitimately take hours. Cancellation kills the process tree.
+                var encodingClock = System.Diagnostics.Stopwatch.StartNew();
                 IRunningProcess process;
                 try
                 {
-                    process = _launcher.Start(_ffmpegPath, args, new ProcessOptions(Cancellation: ct));
+                    process = _launcher.Start(
+                        _ffmpegPath,
+                        args,
+                        new ProcessOptions(Cancellation: ct));
                 }
                 catch (ProcessStartFailedException)
                 {
@@ -111,7 +115,9 @@ public sealed class ConversionRunner
                     {
                         var fraction = ProgressParser.Fraction(s, duration);
                         reachedEnd = s.Ended && fraction is >= CompleteFraction;
-                        progress?.Invoke(source, fraction, s.Speed, s.Elapsed);
+                        var elapsed = encodingClock.Elapsed;
+                        var remaining = ProgressParser.EstimateRemaining(s, duration, elapsed);
+                        progress?.Invoke(source, fraction, s.Speed, elapsed, remaining);
                     }
                 }
 

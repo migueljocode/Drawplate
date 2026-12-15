@@ -64,6 +64,8 @@ Run `drawplate --help` for the same list generated from the source.
 
 Drawplate does not download or bundle FFmpeg. It finds FFmpeg on your machine (`--ffmpeg-path`, `DRAWPLATE_FFMPEG`, PATH, known folders). Use `drawplate setup` or `drawplate doctor` to get it installed. See [docs/FFMPEG.md](docs/FFMPEG.md) for discovery order and validation rules.
 
+On Linux, automatic encoding prefers NVENC, then QSV, VAAPI, and CPU. VAAPI uses the system-selected driver; if a VAAPI conversion fails, Drawplate moves to the next encoder. QSV is a separate oneVPL backend and does not have an `i965` mode.
+
 ### Troubleshooting FFmpeg
 
 | # | Symptom | What to do |

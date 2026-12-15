@@ -89,7 +89,7 @@ public sealed class EncoderProbe
             : await RunProbeAsync(info, kind, null, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Tries each render node, standard mode first and then low-power; the first pass wins.</summary>
+    /// <summary>Tries the system-selected VAAPI driver on each render node, standard mode first and then low-power.</summary>
     private async Task<ProbeResult> ProbeVaapiAsync(FfmpegInfo info, CancellationToken ct)
     {
         var nodes = VaapiDevices.Find(_listDirectory);
@@ -120,10 +120,11 @@ public sealed class EncoderProbe
         var argv = FfmpegArgv.Probe(kind, vaapi).ToArray();
         Log($"probe {EncoderSets.Id(kind)}: {string.Join(' ', argv)}");
 
+        var options = new ProcessOptions(_probeTimeout, Cancellation: ct);
         IRunningProcess process;
         try
         {
-            process = _launcher.Start(info.Path, argv, new ProcessOptions(_probeTimeout, Cancellation: ct));
+            process = _launcher.Start(info.Path, argv, options);
         }
         catch (ProcessStartFailedException ex)
         {

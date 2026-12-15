@@ -55,6 +55,41 @@ public class EncoderTests
         Assert.Equal("11", args[idx + 1]);
     }
 
+    [Theory]
+    [InlineData(1, "51")]
+    [InlineData(50, "26")]
+    [InlineData(100, "1")]
+    [Trait("Tier", "T0")]
+    public void Args_Qsv_MapsQualityTarget(int quality, string expected)
+    {
+        var args = EncoderProfiles.For(EncoderKind.Qsv, quality).Encode;
+        var idx = Array.IndexOf(args.ToArray(), "-global_quality");
+        Assert.Equal(expected, args[idx + 1]);
+    }
+
+    [Fact]
+    [Trait("Tier", "T0")]
+    public void Profile_Qsv_UploadsFramesToInitializedHardwareDevice()
+    {
+        var profile = EncoderProfiles.For(EncoderKind.Qsv, 50);
+
+        Assert.Equal(["-init_hw_device", "qsv=hw:hw_any", "-filter_hw_device", "hw"], profile.PreInput.ToArray());
+        Assert.Equal("format=nv12,hwupload=extra_hw_frames=64", profile.FilterSuffix);
+        Assert.Equal(["-c:v", "h264_qsv", "-global_quality", "26", "-look_ahead", "0"], profile.Encode.ToArray());
+    }
+
+    [Fact]
+    [Trait("Tier", "T0")]
+    public void Profile_Qsv_UsesDetectedRenderDevice()
+    {
+        var target = new VaapiTarget("/dev/dri/renderD128", false);
+        var profile = EncoderProfiles.For(EncoderKind.Qsv, 50, target);
+
+        Assert.Equal(["-init_hw_device", "qsv=hw:hw_any,child_device=/dev/dri/renderD128", "-filter_hw_device", "hw"], profile.PreInput.ToArray());
+        Assert.Equal("format=nv12,hwupload=extra_hw_frames=64", profile.FilterSuffix);
+        Assert.Equal(["-c:v", "h264_qsv", "-global_quality", "26", "-look_ahead", "0"], profile.Encode.ToArray());
+    }
+
     [Fact]
     public void Args_VideoToolbox_UsesQualityDirectly()
     {

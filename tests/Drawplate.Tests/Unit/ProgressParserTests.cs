@@ -90,4 +90,26 @@ public class ProgressParserTests
         Assert.Equal(0.5, ProgressParser.Fraction(sample, TimeSpan.FromSeconds(20)));
         Assert.Equal(0.0, ProgressParser.Fraction(new ProgressSample(TimeSpan.Zero, null, false), TimeSpan.FromSeconds(10)));
     }
+
+    [Fact]
+    [Trait("Tier", "T0")]
+    public void EstimateRemaining_UsesFfmpegSpeed_AndRoundsUpToAvoidZeroEta()
+    {
+        var sample = new ProgressSample(TimeSpan.FromSeconds(9), 2.0, false);
+
+        var remaining = ProgressParser.EstimateRemaining(sample, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(100));
+
+        Assert.Equal(TimeSpan.FromSeconds(1), remaining);
+    }
+
+    [Fact]
+    [Trait("Tier", "T0")]
+    public void EstimateRemaining_WithoutSpeed_UsesAverageWallTime()
+    {
+        var sample = new ProgressSample(TimeSpan.FromSeconds(8), null, false);
+
+        var remaining = ProgressParser.EstimateRemaining(sample, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(4));
+
+        Assert.Equal(TimeSpan.FromSeconds(1), remaining);
+    }
 }

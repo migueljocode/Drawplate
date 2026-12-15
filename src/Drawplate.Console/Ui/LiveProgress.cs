@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -36,7 +37,7 @@ internal sealed class LiveProgress
         _glyphs = theme.Utf8Glyphs ? Glyphs.Utf8 : Glyphs.Ascii;
     }
 
-    public void Draw(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed)
+    public void Draw(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining)
     {
         ArgumentNullException.ThrowIfNull(name);
         if (!_theme.CanRedraw)
@@ -78,7 +79,10 @@ internal sealed class LiveProgress
         var spinnerColor = Gradient.Wave(Palette.AuroraBright, animSeconds * 0.25, 0.0);
         var spinner = _glyphs.Spinner[Math.Abs(frame) % _glyphs.Spinner.Length];
         var safeName = Sanitizer.ForDisplay(name);
-        var maxWidth = Math.Max(40, _theme.Width - 2);
+        var terminalWidth = ReferenceEquals(_output, global::System.Console.Out)
+            ? HelpPager.SafeWindowSize(_theme.Width).Width
+            : _theme.Width;
+        var maxWidth = Math.Max(12, terminalWidth - 1);
 
         var countText = $"[{index.ToString(CultureInfo.InvariantCulture)}/{total.ToString(CultureInfo.InvariantCulture)}]";
         var firstPlain = $"{spinner} {countText} {safeName}";
@@ -116,16 +120,14 @@ internal sealed class LiveProgress
         var speedText = speed.HasValue ? $"{speed.Value.ToString("0.0", CultureInfo.InvariantCulture)}x" : "--x";
         var elapsedText = HumanFormat.Time(elapsed);
 
-        string? etaText = null;
-        if (normalized is > 0 and < 1)
-        {
-            var etaSeconds = elapsed.TotalSeconds * (1 - normalized.Value) / normalized.Value;
-            var eta = TimeSpan.FromSeconds(Math.Min(etaSeconds, TimeSpan.MaxValue.TotalSeconds));
-            etaText = HumanFormat.Time(eta);
-        }
+        var etaText = remaining is { } eta ? HumanFormat.Time(eta) : null;
 
         string second;
-        if (_theme.Colors && _theme.Utf8Glyphs)
+        if (maxWidth < 76)
+        {
+            second = CompactMetrics(percent, speedText, elapsedText, etaText, maxWidth, _theme.Colors);
+        }
+        else if (_theme.Colors && _theme.Utf8Glyphs)
         {
             var sb = new StringBuilder(160);
             sb.Append(bar)
@@ -188,6 +190,37 @@ internal sealed class LiveProgress
         _output.Write(frameBuilder.ToString());
         _output.Flush();
         _drawCount++;
+    }
+
+    internal static string CompactMetrics(string percent, string speed, string elapsed, string? eta, int maxWidth, bool colors)
+    {
+        var fields = new List<string>();
+        var usedWidth = 0;
+        if (eta is not null)
+        {
+            fields.Add($"eta {eta}");
+            usedWidth = fields[0].Length;
+        }
+
+        var elapsedField = $"elapsed {elapsed}";
+        var percentField = percent;
+        var speedField = speed;
+        AddIfFits(fields, elapsedField, maxWidth, ref usedWidth);
+        AddIfFits(fields, percentField, maxWidth, ref usedWidth);
+        AddIfFits(fields, speedField, maxWidth, ref usedWidth);
+
+        var text = string.Join("  ", fields);
+        return colors ? $"{Palette.TextSecondary.Fg()}{text}{Rgb.Reset}" : text;
+    }
+
+    private static void AddIfFits(List<string> fields, string field, int maxWidth, ref int usedWidth)
+    {
+        var separatorLength = fields.Count == 0 ? 0 : 2;
+        if (usedWidth + separatorLength + field.Length <= maxWidth)
+        {
+            fields.Add(field);
+            usedWidth += separatorLength + field.Length;
+        }
     }
 
     public void Clear()

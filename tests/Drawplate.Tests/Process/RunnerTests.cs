@@ -50,6 +50,7 @@ public class RunnerTests
         Assert.True(File.Exists(result.Target));
         Assert.Empty(Directory.GetFiles(rig.Output, "*.partial.mp4"));
         Assert.Contains(rig.Logged, line => line.StartsWith("ffmpeg ", StringComparison.Ordinal) && line.Contains("h264_vaapi", StringComparison.Ordinal));
+        Assert.Single(rig.Logged.Where(line => line.StartsWith("ffmpeg ", StringComparison.Ordinal) && line.Contains("h264_vaapi", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -125,6 +126,33 @@ public class RunnerTests
         Assert.Empty(Directory.GetFiles(rig.Output));
     }
 
+    [Fact]
+    public async Task Runner_ProgressReportsWallElapsed_NotOutputTimestamp()
+    {
+        using var rig = new Rig(
+            Banner
+            + "{\"if\":\"-progress\",\"sleepMs\":150,\"stdout\":\"out_time_us=6000000\"}\n"
+            + "{\"if\":\"-progress\",\"stdout\":\"speed=2.0x\"}\n"
+            + "{\"if\":\"-progress\",\"stdout\":\"progress=continue\"}\n"
+            + "{\"if\":\"-progress\",\"createFile\":\"@last\",\"content\":\"data\",\"exit\":0}\n");
+        var progressElapsed = TimeSpan.Zero;
+        TimeSpan? progressRemaining = null;
+
+        var result = await rig.RunAsync(
+            [EncoderKind.Cpu],
+            null,
+            rig.FakeFfmpeg,
+            (_, _, _, elapsed, remaining) =>
+            {
+                progressElapsed = elapsed;
+                progressRemaining = remaining;
+            }).ConfigureAwait(true);
+
+        Assert.Equal(FileResultStatus.Converted, result.Status);
+        Assert.InRange(progressElapsed, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5));
+        Assert.Equal(TimeSpan.FromSeconds(4), progressRemaining);
+    }
+
     private sealed class Rig : IDisposable
     {
         private readonly string _script = Path.GetTempFileName();
@@ -153,11 +181,15 @@ public class RunnerTests
 
         public ImmutableArray<string> Logged => [.. _logged];
 
-        public Task<FileResult> RunAsync(ImmutableArray<EncoderKind> chain, VaapiTarget? vaapi, string conversionFfmpeg)
+        public Task<FileResult> RunAsync(
+            ImmutableArray<EncoderKind> chain,
+            VaapiTarget? vaapi,
+            string conversionFfmpeg,
+            FileProgressHandler? progress = null)
         {
             // The probe always uses the working fake; only the conversion may point at something broken.
             var runner = new ConversionRunner(conversionFfmpeg, new ProcessLauncher(), new MediaProbe(new ProcessLauncher(), _wrapper, null));
-            return runner.RunAsync(Source, Output, chain, 50, SizeCap.None, noTimestamps: true, vaapi, _logged.Add, progress: null, CancellationToken.None);
+            return runner.RunAsync(Source, Output, chain, 50, SizeCap.None, noTimestamps: true, vaapi, _logged.Add, progress, CancellationToken.None);
         }
 
         public void Dispose()

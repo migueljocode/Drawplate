@@ -101,7 +101,7 @@ internal static class RichDashboard
                     : Gradient.Glide(shownFraction, snap.ActiveFraction.Value, dt, rate: 10.0);
             }
 
-            var headerLines = BrandLogo.RenderLinesAt(width, theme.Utf8Glyphs, now, reveal: 1.0, topMargin: BrandLogo.TopMargin);
+            var headerLines = BuildDashboardHeaderLines(width, height, now, theme.Utf8Glyphs);
             var content = BuildDashboardBody(snap, width, height - headerLines.Count - 2, now, shownFraction, theme.Utf8Glyphs, ref feedOffset, ref followTail);
 
             DrawScreen(stdout, headerLines, content, width, height, theme.Utf8Glyphs, "↑/↓ or wheel scroll  ·  q / Esc / Ctrl+C cancel");
@@ -166,7 +166,7 @@ internal static class RichDashboard
         return (code, renderer.CompletedSummary, renderer.Snapshot().Feed.ToImmutableArray());
     }
 
-    private static List<string> BuildDashboardBody(
+    internal static List<string> BuildDashboardBody(
         DashboardSnapshot snap,
         int width,
         int availableRows,
@@ -210,11 +210,6 @@ internal static class RichDashboard
         {
             var spin = Gradient.SpinnerAt(timeSeconds);
             var spinColor = Gradient.Wave(Palette.AuroraBright, timeSeconds * 0.35, 0.0);
-            var barWidth = Math.Min(40, Math.Max(16, innerMax - 32));
-            var bar = snap.ActiveFraction.HasValue
-                ? Gradient.BarAt(barWidth, shownFraction, Palette.Aurora, timeSeconds, utf8)
-                : Gradient.IndeterminateBarAt(barWidth, timeSeconds, utf8);
-
             var pctText = snap.ActiveFraction.HasValue
                 ? $"{Math.Round(snap.ActiveFraction.Value * 100, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture)}%"
                 : "--%";
@@ -222,18 +217,20 @@ internal static class RichDashboard
                 ? $"{snap.ActiveSpeed.Value.ToString("0.0", CultureInfo.InvariantCulture)}x"
                 : "--x";
             var elapsedText = HumanFormat.Time(snap.ActiveElapsed);
-            string? etaText = null;
-            if (snap.ActiveFraction is > 0 and < 1)
-            {
-                var etaSecs = snap.ActiveElapsed.TotalSeconds * (1.0 - snap.ActiveFraction.Value) / snap.ActiveFraction.Value;
-                etaText = HumanFormat.Time(TimeSpan.FromSeconds(Math.Min(etaSecs, TimeSpan.MaxValue.TotalSeconds)));
-            }
+            var etaText = snap.ActiveRemaining is { } remaining ? HumanFormat.Time(remaining) : null;
 
-            var metrics = $"{bar}  {Palette.Cyan.Fg()}{pctText.PadLeft(4)}{Rgb.Reset}  {Palette.Emerald.Fg()}{speedText}{Rgb.Reset}  {Palette.TextMuted.Fg()}elapsed {Palette.TextSecondary.Fg()}{elapsedText}{Rgb.Reset}";
+            var metricsTail = $"  {Palette.Cyan.Fg()}{pctText.PadLeft(4)}{Rgb.Reset}  {Palette.Emerald.Fg()}{speedText}{Rgb.Reset}  {Palette.TextMuted.Fg()}elapsed {Palette.TextSecondary.Fg()}{elapsedText}{Rgb.Reset}";
             if (etaText is not null)
             {
-                metrics += $"  {Palette.TextMuted.Fg()}eta {Palette.Sky.Fg()}{etaText}{Rgb.Reset}";
+                metricsTail += $"  {Palette.TextMuted.Fg()}eta {Palette.Sky.Fg()}{etaText}{Rgb.Reset}";
             }
+
+            var barWidth = Math.Min(40, innerMax - AnsiText.VisibleLength(metricsTail));
+            var metrics = barWidth < 16
+                ? LiveProgress.CompactMetrics(pctText, speedText, elapsedText, etaText, innerMax, colors: true)
+                : (snap.ActiveFraction.HasValue
+                    ? Gradient.BarAt(barWidth, shownFraction, Palette.Aurora, timeSeconds, utf8)
+                    : Gradient.IndeterminateBarAt(barWidth, timeSeconds, utf8)) + metricsTail;
 
             var progRows = new List<string>
             {
@@ -268,6 +265,11 @@ internal static class RichDashboard
 
         return result;
     }
+
+    internal static IReadOnlyList<string> BuildDashboardHeaderLines(int width, int height, double timeSeconds, bool utf8) =>
+        height < 14
+            ? [$"{Palette.TextMuted.Fg()}{(utf8 ? "◆" : "*")} DRAWPLATE{Rgb.Reset}"]
+            : BrandLogo.RenderLinesAt(width, utf8, timeSeconds, reveal: 1.0, topMargin: BrandLogo.TopMargin);
 
     private static void DrawScreen(
         TextWriter stdout,
@@ -355,6 +357,7 @@ internal static class RichDashboard
         double? ActiveFraction,
         double? ActiveSpeed,
         TimeSpan ActiveElapsed,
+        TimeSpan? ActiveRemaining,
         List<string> Feed);
 
     internal sealed record SummaryInfo(
@@ -380,6 +383,7 @@ internal static class RichDashboard
         private double? _activeFraction;
         private double? _activeSpeed;
         private TimeSpan _activeElapsed;
+        private TimeSpan? _activeRemaining;
 
         public SummaryInfo? CompletedSummary { get; private set; }
         public string? CompletedNote { get; private set; }
@@ -411,10 +415,11 @@ internal static class RichDashboard
                 _activeFraction = null;
                 _activeSpeed = null;
                 _activeElapsed = TimeSpan.Zero;
+                _activeRemaining = null;
             }
         }
 
-        public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed)
+        public void FileProgress(int index, int total, string name, double? fraction, double? speed, TimeSpan elapsed, TimeSpan? remaining)
         {
             lock (_lock)
             {
@@ -424,6 +429,7 @@ internal static class RichDashboard
                 _activeFraction = fraction;
                 _activeSpeed = speed;
                 _activeElapsed = elapsed;
+                _activeRemaining = remaining;
             }
         }
 
@@ -513,6 +519,7 @@ internal static class RichDashboard
                     _activeFraction,
                     _activeSpeed,
                     _activeElapsed,
+                    _activeRemaining,
                     [.. _feed]);
             }
         }
